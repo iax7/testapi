@@ -1,13 +1,11 @@
-#!/usr/bin/env python2.7
+#!/usr/bin/env python3
 """
 TestAPI program
 """
-from __future__ import print_function
 import os
 import time
 import json
 import sys
-import pprint
 from datetime import datetime
 import falcon
 
@@ -25,13 +23,13 @@ class ReturnCodeResource(object):
 
     def on_post(self, req, resp):
         """Listen POST and set ENV Variable 'RESULT'"""
-        body = req.stream.read()
+        body = req.bounded_stream.read()
         param = json.loads(body)
-        got = param['RESULT'].encode('utf-8', 'replace')
+        got = param['RESULT']
         self.log("Setting env var to " + got)
         os.environ['RESULT'] = got
         resp.status = falcon.HTTP_200
-        resp.body = 'RESULT env var changed to: ' + got
+        resp.text = 'RESULT env var changed to: ' + got
 
     def on_get(self, req, resp):
         """Listen GET and Return specific CODE"""
@@ -42,35 +40,35 @@ class ReturnCodeResource(object):
         if option == 'N':
             self.log("Not healthy - Simulated")
             resp.status = falcon.HTTP_404
-            resp.body = 'Not healthy'
+            resp.text = 'Not healthy'
         elif option == 'T':
             self.log("Time Out - Simulated (35 seg of delay)")
             time_delay = int(API_TIME_DELAY)
             time.sleep(time_delay)
             resp.status = falcon.HTTP_200
-            resp.body = '200'
+            resp.text = '200'
         else:
             self.log("200")
             resp.status = falcon.HTTP_200
-            resp.body = '200'
+            resp.text = '200'
 
 class PingResource(object):
     """Ping Service"""
     def on_get(self, req, resp):
         """Listen GET for PING"""
         resp.status = falcon.HTTP_200
-        resp.body = 'PONG'
+        resp.text = 'PONG'
 
 class RootResource(object):
     """Root Service"""
     def on_get(self, req, resp):
         """Handles GET requests"""
-        app_envvars = {k: v for k, v in os.environ.iteritems() if k.startswith('APP')}
+        app_envvars = {k: v for k, v in os.environ.items() if k.startswith('APP')}
         envs = ''
-        for k, val in app_envvars.iteritems():
+        for k, val in app_envvars.items():
             envs += '{} = {}\n        '.format(k, val)
         resp.status = falcon.HTTP_200
-        resp.body = 'Welcome to {name}\n\n\
+        resp.text = 'Welcome to {name}\n\n\
         Get Help => GET /help\n\n\
         Environment Variables (APP*):\n\
         {envs}'.format(name=API_NAME, envs=envs.strip())
@@ -83,7 +81,7 @@ class CounterResource(object):
     def on_get(self, req, resp):
         self.count = self.count + 1
         resp.status = falcon.HTTP_200
-        resp.body = str(self.count)
+        resp.text = str(self.count)
 
 class JsonResource(object):
     """Handles all Json request"""
@@ -94,13 +92,13 @@ class JsonResource(object):
             'author': 'Grace Hopper'
         }
         resp.status = falcon.HTTP_200
-        resp.body = json.dumps(quote)
+        resp.text = json.dumps(quote)
 
 class HelpResource(object):
     """Shows help to the user"""
     def on_get(self, req, resp):
         resp.status = falcon.HTTP_200
-        resp.body = '\
+        resp.text = '\
         App Name: Environment MARATHON_APP_ID or APP_ID\n\
         GET /ping  => Return PONG string\n\
         GET /json  => Return JSON object\n\
@@ -119,8 +117,8 @@ class HelpResource(object):
 class StdoutResource(object):
     """Handles STDOUT and STDERR raw output"""
     def on_post(self, req, resp):
-        body = req.stream.read()
-        is_error = req.get_param_as_bool('err', required=False, store=None, blank_as_true=False)
+        body = req.bounded_stream.read().decode('utf-8')
+        is_error = req.get_param_as_bool('err', required=False, blank_as_true=False)
         ReturnCodeResource.log("Query Params: " + str(req.params))
         ReturnCodeResource.log("content-type: " + req.content_type)
         if req.content_type == 'application/json':
@@ -132,30 +130,30 @@ class StdoutResource(object):
                     ReturnCodeResource.log("No 'msg' property given.")
                     msg = body
             except ValueError as e:
-                ReturnCodeResource.log(e.message)
+                ReturnCodeResource.log(str(e))
                 msg = body
         else:
             msg = body
         resp.status = falcon.HTTP_200
 
         if is_error:
-            resp.body = 'Writen to STDERR:\n{}'.format(msg)
+            resp.text = 'Writen to STDERR:\n{}'.format(msg)
             print_error(msg)
         else:
-            resp.body = 'Writen to STDOUT:\n{}'.format(msg)
+            resp.text = 'Writen to STDOUT:\n{}'.format(msg)
             print(msg)
 
 class DocumentResource(object):
     def on_get(self, req, resp):
         resp.status = falcon.HTTP_200
-        resp.body = DOCUMENT_TEXT
+        resp.text = DOCUMENT_TEXT
 
     def on_post(self, req, resp):
-        body = req.stream.read()
+        body = req.bounded_stream.read().decode('utf-8')
         global DOCUMENT_TEXT
         DOCUMENT_TEXT = body
         resp.status = falcon.HTTP_200
-        resp.body = 'Saved the document:\n' + body
+        resp.text = 'Saved the document:\n' + body
 
 class DocumentLineResource(object):
     def __init__(self):
@@ -164,7 +162,7 @@ class DocumentLineResource(object):
     def on_get(self, req, resp, line):
         if line < 1:
             resp.status = falcon.HTTP_406
-            resp.body = '# The line number must be greater than 0'.format(line)
+            resp.text = '# The line number must be greater than 0'.format(line)
             return
 
         lines = DOCUMENT_TEXT.splitlines()
@@ -176,21 +174,21 @@ class DocumentLineResource(object):
         if line <= num_lines:
             string_in_line = lines[correct_line]
             resp.status = falcon.HTTP_200
-            resp.body = string_in_line
+            resp.text = string_in_line
         else:
             ReturnCodeResource.err('Got line num {}, when there are only {}'.format(line, len(lines)))
             resp.status = falcon.HTTP_406
-            resp.body = '# The line number {} does not exists'.format(line)
+            resp.text = '# The line number {} does not exists'.format(line)
 
 class RestResource(object):
     def on_post(self, req, resp):
         for num, line in enumerate(req.headers):
             ReturnCodeResource.log('Header {} --> {}: {}'.format(num, line, req.headers[line]))
 
-        body = req.stream.read()
+        body = req.bounded_stream.read().decode('utf-8')
         ReturnCodeResource.log('Data got:\n' + body)
         resp.status = falcon.HTTP_200
-        resp.body = 'AWK\n'
+        resp.text = 'AWK\n'
 
 def print_error(*args, **kwargs):
     """Prints arguments to STDERR"""
@@ -202,8 +200,7 @@ API_NAME = APP_ID if APP_ID != '' else MARATHON_ID
 API_TIME_DELAY = os.getenv('API_TIMEOUT_DELAY', '35')
 DOCUMENT_TEXT = '1\n2\n3\n4\n5\n6\n7\n8\n9\n10'
 
-APP = falcon.API()
-APP.req_options.keep_blank_qs_values = True
+APP = falcon.App()
 
 APP.add_route('/', RootResource())
 APP.add_route('/ping', PingResource())

@@ -1,0 +1,32 @@
+[tools]
+python = "3"
+
+[tasks.dev]
+description = "Start the development server"
+run = "gunicorn -b 0.0.0.0:8000 --reload api:APP"
+
+[tasks.build]
+description = "Build Docker image"
+run = """
+repo=iax7
+name=testapi
+ver=$(git describe --tags --always | sed 's/^v//')
+
+docker build --build-arg http_proxy="$http_proxy" \
+             --build-arg https_proxy="$https_proxy" \
+             --build-arg app_version="$ver" \
+             -t $repo/$name:$ver .
+docker tag $repo/$name:$ver $repo/$name:latest
+echo "Built $repo/$name:$ver"
+"""
+
+[tasks.push]
+description = "Push Docker image to registry"
+run = """
+repo=iax7
+name=testapi
+ver=$(git describe --tags --always | sed 's/^v//')
+
+docker push $repo/$name:$ver
+docker push $repo/$name:latest
+"""
