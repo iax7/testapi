@@ -1,2 +1,5 @@
 .git*
 *.pyc
+__pycache__/
+.mise.toml
+README.md

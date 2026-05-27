@@ -1,14 +1,16 @@
-FROM python:2.7.14-slim
+FROM python:3.13-slim
 ARG app_version
 
 LABEL maintainer="IAX"
 LABEL version="${app_version}"
-ENV APP_VERSION ${app_version}
+ENV APP_VERSION=${app_version}
 
-ADD . /project
+WORKDIR /project
 
-RUN pip install -r /project/requirements.txt
-RUN chmod a+x /project/run.sh
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY . .
 
 EXPOSE 8000
-CMD ["/project/run.sh"]
+CMD ["gunicorn", "-b", "0.0.0.0:8000", "api:APP"]
